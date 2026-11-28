@@ -2,7 +2,7 @@ from playwright.sync_api import Page, expect
 from pages.bill_pay_page import BillPayPage
 from pages.transfer_funds_page import TransferFundsPage
 from pages.account_details_page import AccountDetailsPage
-import pytest, uuid
+import pytest, uuid, operator
 from helpers import get_balance, find_transactions
 
 def test_transfer_in_ui_moves_balances_in_api(overview, page, api, api_base_url, test_user, existing_account_id, second_account_id, amount):
@@ -86,39 +86,25 @@ def test_api_pay_bill_moves_the_amount_from_account_and_transaction_exists(api, 
     assert mine[0]["type"] == "Debit"
     assert mine[0]["amount"] == pytest.approx(amount)
 
-def test_deposit_funds_in_api_updates_account_in_ui(api, api_base_url, first_account, amount, overview, page):
+@pytest.mark.parametrize("kind, action, verb, prep", [
+    ("deposit", operator.add, "deposited", "to"),
+    ("withdraw", operator.sub, "withdrew", "from")
+], ids = ["deposit", "withdraw"])
+def test_api_money_movement_updates_balance_in_ui(api, api_base_url, first_account, amount, overview, page, kind, action, verb, prep):
     account_id = first_account["id"]
     balance = get_balance(api, api_base_url, account_id)
-    response = api.post(f"{api_base_url}/deposit", params={
+    response = api.post(f"{api_base_url}/{kind}", params={
         "accountId": account_id,
         "amount": amount
     })
     assert response.status_code == 200
-    expected = f"Successfully deposited ${amount} to account #{account_id}"
+    expected = f"Successfully {verb} ${amount} {prep} account #{account_id}"
     assert response.text == expected
-    assert get_balance(api, api_base_url, account_id) == pytest.approx(balance + amount)
+    updated_balance = action(balance, amount)
+    assert get_balance(api, api_base_url, account_id) == pytest.approx(updated_balance)
     overview.open_account(account_id)
     account_details = AccountDetailsPage(page)
-    update = balance + amount
-    expect(account_details.account_balance).to_have_text(f"${update:.2f}")
-
-def test_withdraw_funds_in_api_updates_account_in_ui(api, api_base_url, first_account, amount, overview, page):
-    account_id = first_account["id"]
-    balance = get_balance(api, api_base_url, account_id)
-    response = api.post(f"{api_base_url}/withdraw", params={
-        "accountId": account_id,
-        "amount": amount
-    })
-    expected = f"Successfully withdrew ${amount} from account #{account_id}"
-    assert response.text == expected
-    assert response.status_code == 200
-    assert get_balance(api, api_base_url, account_id) == pytest.approx(balance - amount)
-    overview.open_account(account_id)
-    account_details = AccountDetailsPage(page)
-    update = balance - amount
-    expect(account_details.account_balance).to_have_text(f"${update:.2f}")
-
-
+    expect(account_details.account_balance).to_have_text(f"${updated_balance:.2f}")
 
 
 
