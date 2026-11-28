@@ -90,16 +90,16 @@ def test_api_pay_bill_moves_the_amount_from_account_and_transaction_exists(api, 
     ("deposit", operator.add, "deposited", "to"),
     ("withdraw", operator.sub, "withdrew", "from")
 ], ids = ["deposit", "withdraw"])
-def test_moves_funds_in_api_update_ui(api, api_base_url, first_account, amount, overview, page, kind, action, verb, prep):
+def test_api_money_movement_updates_balance_in_ui(api, api_base_url, first_account, amount, overview, page, kind, action, verb, prep):
     account_id = first_account["id"]
     balance = get_balance(api, api_base_url, account_id)
     response = api.post(f"{api_base_url}/{kind}", params={
         "accountId": account_id,
         "amount": amount
     })
+    assert response.status_code == 200
     expected = f"Successfully {verb} ${amount} {prep} account #{account_id}"
     assert response.text == expected
-    assert response.status_code == 200
     updated_balance = action(balance, amount)
     assert get_balance(api, api_base_url, account_id) == pytest.approx(updated_balance)
     overview.open_account(account_id)
