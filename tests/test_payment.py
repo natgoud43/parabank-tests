@@ -106,5 +106,42 @@ def test_api_money_movement_updates_balance_in_ui(api, api_base_url, first_accou
     account_details = AccountDetailsPage(page)
     expect(account_details.account_balance).to_have_text(f"${updated_balance:.2f}")
 
+def test_transactions_found_by_amount(api, api_base_url, first_account, second_account_id, amount):
+    from_account = first_account["id"]
+    to_account = second_account_id
+    transfer_response = api.post(f"{api_base_url}/transfer", params={
+        "fromAccountId": from_account,
+        "toAccountId": to_account,
+        "amount": amount
+        })
+    assert transfer_response.status_code == 200
+    expected_transfer = f"Successfully transferred ${amount} from account #{from_account} to account #{to_account}"
+    assert transfer_response.text == expected_transfer
+
+    transaction_from_response = api.get(f"{api_base_url}/accounts/{from_account}/transactions/amount/{amount}")
+    assert transaction_from_response.status_code == 200
+    transaction_from = transaction_from_response.json()
+    assert transaction_from
+    for t in transaction_from:
+        assert t["amount"] == pytest.approx(amount)
+    assert any(t["type"] == "Debit" and t["description"] == "Funds Transfer Sent" for t in transaction_from)
+    
+    transaction_to_response = api.get(f"{api_base_url}/accounts/{to_account}/transactions/amount/{amount}")
+    assert transaction_to_response.status_code == 200
+    transaction_to = transaction_to_response.json()
+    assert transaction_to
+    for t in transaction_to:
+        assert t["amount"] == pytest.approx(amount)
+    assert any(t["type"] == "Credit" and t["description"] == "Funds Transfer Received"  for t in transaction_to)
+    
+
+
+
+
+    
+
+
+
+    
 
 

@@ -22,6 +22,8 @@ Pytest tests for the [Parabank](https://parabank.parasoft.com) demo bank, on two
 | A customer's address has all fields | ✅ | | |
 | Unknown and invalid customer ids return the expected errors | ✅ | | |
 | The greeting shows the customer's name from the API | ✅ | ✅ | ✅ |
+| A profile update made in the UI is saved: the API returns the new first and last name | ✅ | ✅ | ✅ |
+| After a profile update, the greeting shows the new name (known issue, see below) | | ✅ | |
 
 ### Accounts
 
@@ -42,12 +44,17 @@ Pytest tests for the [Parabank](https://parabank.parasoft.com) demo bank, on two
 | A bill paid in the UI lowers the balance, and exactly one matching debit appears | ✅ | ✅ | ✅ | 
 | A transfer via the API moves the amount between the two accounts| ✅ | | |
 | A bill paid via the API lowers the balance, and exactly one matching debit appears | ✅ | | |
+| A deposit or withdrawal via the API updates the balance on the account's details page (parametrized) | ✅ | ✅ | ✅ |
+| Filtering transactions by amount returns only that amount, including the transfer just made | ✅ | | |
 
-## Known issues (by design: xfail)
-- For customer id "0" and "99999999" Parabank returns code 400.
+## Known issues (marked xfail, strict)
+
+- **Stale greeting after a profile update:** after updating the name in Update Contact Info, the greeting keeps the old name until the user logs in again. The update itself is saved (the API and the form show the new values), so the greeting reads a name cached at login.
 
 ## Findings
 - Lookups of non-existent customers return 400 instead of 404; the server log shows the error handler itself failing ("An unexpected error occurred during error handling") and logging an expected "not found" as an ERROR with a stack trace.
+- Missing customers return 400 instead of 404; the server log shows the error handler itself failing and logging an expected "not found" as an ERROR with a stack trace.
+- Stale greeting after a profile update (see Known issues).
 
 ## Design notes
 - **Its own server in CI.** Each CI job starts a private Parabank from the official Docker image, waits until it answers, and seeds known demo data, so results never depend on the shared public site.
@@ -64,6 +71,7 @@ Pytest tests for the [Parabank](https://parabank.parasoft.com) demo bank, on two
 - **Labels by what a test needs, applied automatically.** A conftest hook marks every test that needs a browser (directly or through a fixture) as `ui`, and every other test as `api`. CI runs the two labels as separate jobs. Markers are registered with `--strict-markers`, so a typo can't create a new label, and no test can end up unlabeled and silently skipped by both jobs.
 - **Grouped by feature.** Tests live in one file per feature (sign-in, customer, account, payment), so a reader finds a feature's API, UI and cross-checks in one place.
 - **Random amounts.** A fixture picks a random whole amount for each money test, so values vary between runs; failure messages always show the amount used.
+- **Actions as data.** Deposit and withdrawal share one parametrized test; each row carries the endpoint, the message words, and the operation itself (`operator.add` / `operator.sub`).
 
 ## Project structure:
 parabank-tests/
@@ -75,16 +83,17 @@ parabank-tests/
     ├── conftest.py                # fixtures (api session, test_user, accounts, overview) + auto-labeling hook
     ├── helpers.py                 # get_balance, find_transactions
     ├── pages/                     # page objects: locators and actions, no asserts
-    │   ├── login_page.py
-    │   ├── register_page.py
-    │   ├── overview_page.py
     │   ├── account_details_page.py
+    |   ├── bill_pay_page.py
+    │   ├── login_page.py
+    │   ├── overview_page.py
+    │   ├── register_page.py
     │   ├── transfer_funds_page.py
-    │   └── bill_pay_page.py
+    │   └── update_contact_info_page.py
     ├── test_sign_in.py            # login, wrong logins, logout, register
-    ├── test_customer.py           # name, address, unknown ids, greeting
+    ├── test_customer.py           # name, address, unknown ids, greeting, profile update
     ├── test_account.py            # account rules, create, UI account checks
-    └── test_payment.py            # transfer, bill pay
+    └── test_payment.py            # transfer, bill pay, deposit/withdraw, transactions by amount
 ## How to run
 
 > **Note about the public site:** parabank.parasoft.com is shared and sometimes unstable. Wrong-credential logins occasionally return "An internal error has occurred", and the site may block automated browsers. For reliable results, run against the Docker image (see "Run locally with Docker").
