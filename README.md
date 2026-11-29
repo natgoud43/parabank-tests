@@ -50,11 +50,18 @@ Pytest tests for the [Parabank](https://parabank.parasoft.com) demo bank, on two
 ## Known issues (marked xfail, strict)
 
 - **Stale greeting after a profile update:** after updating the name in Update Contact Info, the greeting keeps the old name until the user logs in again. The update itself is saved (the API and the form show the new values), so the greeting reads a name cached at login.
+- **Request Loan approves slightly above the 20% rule.**
+With Loan Processor = Available Funds and Threshold = 20%, a loan should be approved only if the funds cover at least 20% of it.
+Parabank rounds funds ÷ loan to 3 decimals before comparing, so it actually approves up to ~19.95%.
+Example: with funds of 515.50, a loan of 2583.95 is approved, though 20% of it is 516.79.
+Found by boundary testing (binary search on the amount, each try with a fresh customer).
+Covered by `test_loan_is_approved_only_below_20_percent_of_funds` (xfail, strict) and `test_actual_loan_approval_edge` (pins the real edge).
 
 ## Findings
 - Lookups of non-existent customers return 400 instead of 404; the server log shows the error handler itself failing ("An unexpected error occurred during error handling") and logging an expected "not found" as an ERROR with a stack trace.
 - Missing customers return 400 instead of 404; the server log shows the error handler itself failing and logging an expected "not found" as an ERROR with a stack trace.
 - Stale greeting after a profile update (see Known issues).
+- Characterization: Parabank rounds funds/loan to 3 decimals, so the real approval edge is at 19.95%, not 20%.
 
 ## Design notes
 - **Its own server in CI.** Each CI job starts a private Parabank from the official Docker image, waits until it answers, and seeds known demo data, so results never depend on the shared public site.
@@ -88,12 +95,14 @@ parabank-tests/
     │   ├── login_page.py
     │   ├── overview_page.py
     │   ├── register_page.py
+    │   ├── request_loan_page.py 
     │   ├── transfer_funds_page.py
     │   └── update_contact_info_page.py
     ├── test_sign_in.py            # login, wrong logins, logout, register
     ├── test_customer.py           # name, address, unknown ids, greeting, profile update
     ├── test_account.py            # account rules, create, UI account checks
-    └── test_payment.py            # transfer, bill pay, deposit/withdraw, transactions by amount
+    ├── test_payment.py            # transfer, bill pay, deposit/withdraw, transactions by amount
+    └── test_loan.py               # request loan creates new account; loan boundaries 
 ## How to run
 
 > **Note about the public site:** parabank.parasoft.com is shared and sometimes unstable. Wrong-credential logins occasionally return "An internal error has occurred", and the site may block automated browsers. For reliable results, run against the Docker image (see "Run locally with Docker").

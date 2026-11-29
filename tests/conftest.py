@@ -2,6 +2,7 @@ from playwright.sync_api import expect
 import pytest, requests, uuid, random
 from pages.login_page import LoginPage
 from pages.overview_page import OverviewPage
+from helpers import register_user
 
 BASE = "https://parabank.parasoft.com/parabank/services/bank"
 
@@ -41,33 +42,11 @@ def new_username():
 
 @pytest.fixture(scope="session")
 def test_user(base_url, api, api_base_url):
-    username = f"qa_{uuid.uuid4().hex[:8]}"
-    password = "Tester12345"
-    session = requests.Session()
-    session.get(f"{base_url}register.htm")                 # 1. open the page → receive the cookie 
+    return register_user(base_url, api, api_base_url)
 
-    form = {
-        "customer.firstName": username,
-        "customer.lastName": "Proud",
-        "customer.address.street": "Street str. 12",
-        "customer.address.city": "City",
-        "customer.address.state": "State",
-        "customer.address.zipCode": "123456",
-        "customer.phoneNumber": "8575645455",
-        "customer.ssn": "344556565",
-        "customer.username": username,
-        "customer.password": "Tester12345",
-        "repeatedPassword": "Tester12345"
-}
-    registration = session.post(f"{base_url}register.htm", data=form)
-    assert registration.status_code == 200
-    assert f"Welcome {username}" in registration.text
-    session.close()
-
-    response = api.get(f"{api_base_url}/login/{username}/{password}")
-    assert response.status_code == 200
-    customer_id = response.json()["id"]
-    return{"username": username, "password": password, "customer_id": customer_id}
+@pytest.fixture
+def fresh_user(base_url, api, api_base_url):
+    return register_user(base_url, api, api_base_url)
 
 @pytest.fixture
 def second_account_id(api, api_base_url, test_user, existing_account_id):
@@ -93,6 +72,15 @@ def first_account(api, api_base_url, test_user):
     assert accounts
     return accounts[0]
 
+@pytest.fixture
+def first_account_fresh(api, api_base_url, fresh_user):
+    customer_id = fresh_user["customer_id"]
+    response = api.get(f"{api_base_url}/customers/{customer_id}/accounts/")
+    assert response.status_code == 200
+    accounts = response.json()
+    assert accounts
+    return accounts[0]
+
 def pytest_collection_modifyitems(items):
     for item in items:                          # every test pytest collected
         if "page" in item.fixturenames:         # does it need a browser (directly OR through a fixture)?
@@ -103,6 +91,10 @@ def pytest_collection_modifyitems(items):
 @pytest.fixture
 def amount():
     return random.randint(10, 99)
+
+@pytest.fixture
+def loan_amount():
+    return random.randint(100, 999)
    
 
 
