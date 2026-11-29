@@ -1,3 +1,6 @@
+from playwright.sync_api import expect
+import requests, uuid
+
 def get_balance(api, api_base_url, account_id):
     response = api.get(f"{api_base_url}/accounts/{account_id}")
     response.raise_for_status()
@@ -9,5 +12,34 @@ def find_transactions(api, api_base_url, account_id, description):
     transactions = response.json()
     mine = [t for t in transactions if t["description"] == description]
     return mine
-
 #descriptions: "Funds Transfer Recieved", "Funds Transfer Sent", "Bill Payment to {name}"
+
+def register_user(base_url, api, api_base_url):
+    username = f"qa_{uuid.uuid4().hex[:8]}"
+    password = "Tester12345"
+    session = requests.Session()
+    session.get(f"{base_url}register.htm")                 # 1. open the page → receive the cookie 
+
+    form = {
+        "customer.firstName": username,
+        "customer.lastName": "Proud",
+        "customer.address.street": "Street str. 12",
+        "customer.address.city": "City",
+        "customer.address.state": "State",
+        "customer.address.zipCode": "123456",
+        "customer.phoneNumber": "8575645455",
+        "customer.ssn": "344556565",
+        "customer.username": username,
+        "customer.password": "Tester12345",
+        "repeatedPassword": "Tester12345"
+}
+    registration = session.post(f"{base_url}register.htm", data=form)
+    assert registration.status_code == 200
+    assert f"Welcome {username}" in registration.text
+    session.close()
+
+    response = api.get(f"{api_base_url}/login/{username}/{password}")
+    assert response.status_code == 200
+    customer_id = response.json()["id"]
+    return{"username": username, "password": password, "customer_id": customer_id}
+

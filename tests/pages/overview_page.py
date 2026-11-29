@@ -9,6 +9,7 @@ class OverviewPage:
         self.greeting = page.locator("#leftPanel")
         self.bill_pay = page.get_by_role("link", name="Bill Pay")
         self.update_contact = page.get_by_role("link", name= "Update Contact Info")
+        self.request_loan = page.get_by_role("link", name= "Request Loan")
 
     def account_ids(self):
         expect(self.account_links.first).to_be_visible()
@@ -25,6 +26,9 @@ class OverviewPage:
 
     def go_to_update_contact(self):
         self.update_contact.click()
+
+    def go_to_request_loan(self):
+        self.request_loan.click()
 
     def log_out(self):
         self.page.get_by_role("link", name="Log Out").click()
