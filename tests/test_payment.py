@@ -46,6 +46,33 @@ def test_bill_pay_in_ui_shows_in_api(overview, page, api, api_base_url, first_ac
     assert payment["type"] == "Debit"
     assert payment["amount"] == pytest.approx(amount)
 
+@pytest.mark.parametrize("field, value, error_name", [
+    pytest.param("payee_name", "", "name", id="empty-name"),
+    pytest.param("address", "", "address", id="empty-address"),
+    pytest.param("city", "", "city" ,id="empty-city"),
+    pytest.param("state", "", "state" ,id="empty-state"),
+    pytest.param("zip", "", "zipCode" ,id="empty-zip"),
+    pytest.param("phone", "", "phoneNumber" ,id="empty-phone"),
+    pytest.param("payee_account", "", "account-empty" ,id="empty-account"),
+    pytest.param("payee_account", "asdfr", "account-invalid" ,id="invalid-account"),
+    pytest.param("verify_account", "" ,"verifyAccount-empty", id="verifyAccount-empty"),
+    pytest.param("verify_account", "ashjhg", "verifyAccount-invalid" ,id="verifyAccount-invalid"),
+    pytest.param("verify_account", "563437", "verifyAccount-mismatch" ,id="verifyAccount-mismatch"),
+    pytest.param("amount", "", "amount-empty" ,id="amount-empty"),
+    pytest.param("amount", "gdff", "amount-invalid" ,id="amount-invalid")
+])
+def test_bill_pay_negative_cases(page, first_account,overview, field, value, error_name):
+    from_id = first_account["id"]
+    payee_name = f"name_{uuid.uuid4().hex[:5]}"
+    amount = 50
+    overview.go_to_bill_pay()
+    bill_page = BillPayPage(page)
+    bill_page.pay_bill_fill_form(payee_name, amount)
+    getattr(bill_page, field).fill(str(value))
+    bill_page.send_payment_button.click()
+    expect(bill_page.error(page,error_name)).to_be_visible()
+
+
 def test_api_transfer_moves_the_amount_between_accounts(api, api_base_url, first_account, second_account_id, amount):
     from_account = first_account["id"]
     to_account = second_account_id
