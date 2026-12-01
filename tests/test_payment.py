@@ -2,8 +2,8 @@ from playwright.sync_api import Page, expect
 from pages.bill_pay_page import BillPayPage
 from pages.transfer_funds_page import TransferFundsPage
 from pages.account_details_page import AccountDetailsPage
-import pytest, uuid, operator
-from helpers import get_balance, find_transactions
+import pytest, uuid, operator, subprocess
+from helpers import get_balance, find_transactions, run_sql
 
 def test_transfer_in_ui_moves_balances_in_api(overview, page, api, api_base_url, test_user, existing_account_id, second_account_id, amount):
     customer_id = test_user["customer_id"]
@@ -160,7 +160,39 @@ def test_transactions_found_by_amount(api, api_base_url, first_account, second_a
     for t in transaction_to:
         assert t["amount"] == pytest.approx(amount)
     assert any(t["type"] == "Credit" and t["description"] == "Funds Transfer Received"  for t in transaction_to)
-    
+
+def test_transfer_finds_creates_one_transaction_on_each_account(first_account_fresh, second_account_id, amount, api, api_base_url):
+    from_id = first_account_fresh['id']
+    to_id = second_account_id
+    before_from_id = run_sql(f"SELECT count (*) FROM TRANSACTION WHERE account_id = {from_id};")
+    before_to_id = run_sql(f"SELECT count (*) FROM TRANSACTION WHERE account_id = {to_id};")
+    response = api.post(f"{api_base_url}/transfer", params={
+        "fromAccountId": from_id,
+        "toAccountId": to_id,
+        "amount": amount
+    })
+    assert response.status_code == 200
+    after_from_id = run_sql(f"SELECT count (*) FROM TRANSACTION WHERE account_id = {from_id};")
+    after_to_id = run_sql(f"SELECT count (*) FROM TRANSACTION WHERE account_id = {to_id};")
+    assert int(after_from_id[0][0]) == int(before_from_id[0][0]) + 1
+    assert int(after_to_id[0][0]) == int(before_to_id[0][0]) + 1
+    this_query = (
+        "SELECT a.id, t.TYPE, t.amount, t.description, t.date "
+        "FROM account a "
+        "JOIN TRANSACTION t ON a.id = t.ACCOUNT_ID "
+        f"WHERE t.amount = {amount} and a.id in ({from_id},{to_id}) ORDER BY t.account_id ;"
+    )
+    transactions = run_sql(this_query)
+    assert len(transactions) == 2
+    assert int(transactions[0][0]) == from_id
+    assert int(transactions[1][0]) == to_id
+    assert float(transactions[0][2]) == float(transactions[1][2]) == amount
+    assert transactions[0][3] == "Funds Transfer Sent"
+    assert transactions[1][3] == "Funds Transfer Received"
+
+
+
+
 
 
 

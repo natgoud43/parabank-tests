@@ -1,5 +1,15 @@
 from playwright.sync_api import expect
-import requests, uuid
+import requests, uuid, subprocess
+
+def run_sql(query):
+    result = subprocess.run(["java", "-cp", "drivers/hsqldb-2.7.4.jar", "tools/RunSql.java", query], capture_output= True, text= True)
+    if result.returncode != 0:
+        raise RuntimeError(f"SQL failed: {result.stderr}")
+    lines = result.stdout.splitlines()
+    rows = []
+    for line in lines:
+        rows.append(line.split("\t"))
+    return rows
 
 def get_balance(api, api_base_url, account_id):
     response = api.get(f"{api_base_url}/accounts/{account_id}")
