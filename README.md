@@ -85,6 +85,7 @@ Covered by `test_loan_is_approved_only_below_20_percent_of_funds` (xfail, strict
 - **Validation rules as data.** The Bill Pay validation test fills a valid form, then breaks one field per row; `BillPayPage.error(name)` builds the error locator from the id pattern `validationModel-<name>`. Error messages are always in the page (hidden), so the test checks visibility, not text.
 - **The database for what the screen can't show.** DB checks don't repeat UI or API checks; they cover exact row counts, duplicates and stored values. "Nothing else was written" becomes an exact count in a narrow window: the test's own accounts and amount, counted before and after.
 - **The database through the JVM.** Python reaches HSQLDB through a small Java helper (`tools/RunSql.java`) and the official JDBC driver, called by `run_sql()` with `subprocess`. The usual Python bridge (JayDeBeApi + JPype) loads a native DLL that Windows Smart App Control blocks; the signed Java runtime works without weakening the machine's security. A failed query raises an error with HSQLDB's own message.
+- **Same Java everywhere.** CI pins Java 21 (Temurin) with actions/setup-java, the same build used locally, so the DB tests never depend on what the CI image happens to have.
 
 ## Project structure
 
