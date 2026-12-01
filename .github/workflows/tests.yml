@@ -16,6 +16,7 @@ jobs:
         image: parasoft/parabank
         ports:
           - 8080:8080          # machine port : container port → reachable at localhost:8080
+          - 9001:9001
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6

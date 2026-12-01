@@ -1,51 +1,53 @@
 # Parabank Tests
 ![Parabank tests suite](https://github.com/natgoud43/parabank-tests/actions/workflows/tests.yml/badge.svg)
 
-Pytest tests for the [Parabank](https://parabank.parasoft.com) demo bank, on two layers: the **REST API** (requests) and the **web UI** (Playwright), plus **cross-checks** that compare the two.
+Pytest tests for the [Parabank](https://parabank.parasoft.com) demo bank, on three layers: the **REST API** (requests), the **web UI** (Playwright) and the **database** (SQL on Parabank's HSQLDB), plus **cross-checks** that compare them.
 
 ## What the suite checks
 
 ### Sign-in
 
-| Check | API | UI | Cross-check |
-| --- | :-: | :-: | :-: |
-| A valid login shows Accounts Overview | | ✅ | |
-| Logout returns to the login page | | ✅ | |
-| Invalid credentials show the right error (wrong password, unknown user, empty fields) | | ✅ | |
-| Registering a new customer shows a personal welcome | | ✅ | |
+| Check | API | UI | DB | Cross-check |
+| --- | :-: | :-: | :-: | :-: |
+| A valid login shows Accounts Overview | | ✅ | | |
+| Logout returns to the login page | | ✅ | | |
+| Invalid credentials show the right error (wrong password, unknown user, empty fields) | | ✅ | | |
+| Registering a new customer shows a personal welcome | | ✅ | | |
 
 ### Customer
 
-| Check | API | UI | Cross-check |
-| --- | :-: | :-: | :-: |
-| A customer has a first and last name | ✅ | | |
-| A customer's address has all fields | ✅ | | |
-| Unknown and invalid customer ids return the expected errors | ✅ | | |
-| The greeting shows the customer's name from the API | ✅ | ✅ | ✅ |
-| A profile update made in the UI is saved: the API returns the new first and last name | ✅ | ✅ | ✅ |
-| After a profile update, the greeting shows the new name (known issue, see below) | | ✅ | |
+| Check | API | UI | DB | Cross-check |
+| --- | :-: | :-: | :-: | :-: |
+| A customer has a first and last name | ✅ | | | |
+| A customer's address has all fields | ✅ | | | |
+| Unknown and invalid customer ids return the expected errors | ✅ | | | |
+| The greeting shows the customer's name from the API | ✅ | ✅ | | ✅ |
+| A profile update made in the UI is saved: the API returns the new first and last name | ✅ | ✅ | | ✅ |
+| After a profile update, the greeting shows the new name (known issue, see below) | | ✅ | | |
 
 ### Accounts
 
-| Check | API | UI | Cross-check |
-| --- | :-: | :-: | :-: |
-| Every account belongs to its customer | ✅ | | |
-| Account details follow the rules (id, customer, known type) | ✅ | | |
-| Creating an account returns a new CHECKING account in the customer's list | ✅ | | |
-| Accounts Overview shows every account the API returns | ✅ | ✅ | ✅ |
-| An account's details page shows the API's type | ✅ | ✅ | ✅ |
-| An account created via the API appears in the UI | ✅ | ✅ | ✅ |
+| Check | API | UI | DB | Cross-check |
+| --- | :-: | :-: | :-: | :-: |
+| Every account belongs to its customer | ✅ | | | |
+| Account details follow the rules (id, customer, known type) | ✅ | | | |
+| Creating an account returns a new CHECKING account in the customer's list | ✅ | | | |
+| Accounts Overview shows every account the API returns | ✅ | ✅ | | ✅ |
+| An account's details page shows the API's type | ✅ | ✅ | | ✅ |
+| An account created via the API appears in the UI | ✅ | ✅ | | ✅ |
 
 ### Payments
 
-| Check | API | UI | Cross-check |
-| --- | :-: | :-: | :-: |
-| A transfer in the UI moves both balances by exactly the amount | ✅ | ✅ | ✅ |
-| A bill paid in the UI lowers the balance, and exactly one matching debit appears | ✅ | ✅ | ✅ | 
-| A transfer via the API moves the amount between the two accounts| ✅ | | |
-| A bill paid via the API lowers the balance, and exactly one matching debit appears | ✅ | | |
-| A deposit or withdrawal via the API updates the balance on the account's details page (parametrized) | ✅ | ✅ | ✅ |
-| Filtering transactions by amount returns only that amount, including the transfer just made | ✅ | | |
+| Check | API | UI | DB | Cross-check |
+| --- | :-: | :-: | :-: | :-: |
+| A transfer in the UI moves both balances by exactly the amount | ✅ | ✅ | | ✅ |
+| A bill paid in the UI lowers the balance, and exactly one matching debit appears | ✅ | ✅ | | ✅ |
+| The Bill Pay form shows the right error for each invalid input: empty fields, invalid account or amount, mismatched account numbers (13 parametrized cases) | | ✅ | | |
+| A transfer via the API moves the amount between the two accounts | ✅ | | | |
+| A transfer via the API writes exactly one new transaction on each account ("Funds Transfer Sent" / "Received", same amount), checked with before/after counts | ✅ | | ✅ | ✅ |
+| A bill paid via the API lowers the balance, and exactly one matching debit appears | ✅ | | | |
+| A deposit or withdrawal via the API updates the balance on the account's details page (parametrized) | ✅ | ✅ | | ✅ |
+| Filtering transactions by amount returns only that amount, including the transfer just made | ✅ | |✅ | |
 
 ## Known issues (marked xfail, strict)
 
@@ -58,8 +60,9 @@ Found by boundary testing (binary search on the amount, each try with a fresh cu
 Covered by `test_loan_is_approved_only_below_20_percent_of_funds` (xfail, strict) and `test_actual_loan_approval_edge` (pins the real edge).
 
 ## Findings
+
+- **Passwords and SSNs are stored in the database as plain text.** `SELECT * FROM customer` returns readable passwords (`john` → `demo`) and full SSNs. Parabank is a demo app, so it's expected there; in a real bank it would be a critical security issue. Found with a DB-level query: no UI or API test could reveal it.
 - Lookups of non-existent customers return 400 instead of 404; the server log shows the error handler itself failing ("An unexpected error occurred during error handling") and logging an expected "not found" as an ERROR with a stack trace.
-- Missing customers return 400 instead of 404; the server log shows the error handler itself failing and logging an expected "not found" as an ERROR with a stack trace.
 - Stale greeting after a profile update (see Known issues).
 - Characterization: Parabank rounds funds/loan to 3 decimals, so the real approval edge is at 19.95%, not 20%.
 
@@ -71,7 +74,7 @@ Covered by `test_loan_is_approved_only_below_20_percent_of_funds` (xfail, strict
 - **Exact for values, contains for containers.** Single values (an account id or type) are checked exactly; page sections are checked with "contains".
 - **Same tests, any browser.** Browser settings come from the command line, not the code. CI runs headless with the Chrome preinstalled on Ubuntu, so a full run takes about 30 seconds.
 - **Page objects.** Each page has a class in `pages/` that holds its locators and actions (`LoginPage`, `OverviewPage`, `AccountDetailsPage`). Tests press their buttons and do all the asserting, so a change on the website is fixed in one place.
-- **Act in one layer, verify in the other.** UI actions are confirmed through the API, so the UI never grades itself.
+- **Act in one layer, verify in the other.** UI actions are confirmed through the API, and API actions through the database, so no layer grades itself.
 - **Tests start where they need to.** An overview fixture logs in through LoginPage, so only the login tests log in by hand.
 - **Its own test user.** Each run registers a fresh customer once (session fixture), and tests that need money create their own accounts through the API, so every test passes alone and in any order.
 - **Unique markers to find your own data.** Each bill payment uses a unique payee name, so the test can find exactly its own transaction among all of the account's transactions.
@@ -79,49 +82,68 @@ Covered by `test_loan_is_approved_only_below_20_percent_of_funds` (xfail, strict
 - **Grouped by feature.** Tests live in one file per feature (sign-in, customer, account, payment), so a reader finds a feature's API, UI and cross-checks in one place.
 - **Random amounts.** A fixture picks a random whole amount for each money test, so values vary between runs; failure messages always show the amount used.
 - **Actions as data.** Deposit and withdrawal share one parametrized test; each row carries the endpoint, the message words, and the operation itself (`operator.add` / `operator.sub`).
+- **Validation rules as data.** The Bill Pay validation test fills a valid form, then breaks one field per row; `BillPayPage.error(name)` builds the error locator from the id pattern `validationModel-<name>`. Error messages are always in the page (hidden), so the test checks visibility, not text.
+- **The database for what the screen can't show.** DB checks don't repeat UI or API checks; they cover exact row counts, duplicates and stored values. "Nothing else was written" becomes an exact count in a narrow window: the test's own accounts and amount, counted before and after.
+- **The database through the JVM.** Python reaches HSQLDB through a small Java helper (`tools/RunSql.java`) and the official JDBC driver, called by `run_sql()` with `subprocess`. The usual Python bridge (JayDeBeApi + JPype) loads a native DLL that Windows Smart App Control blocks; the signed Java runtime works without weakening the machine's security. A failed query raises an error with HSQLDB's own message.
 
-## Project structure:
+## Project structure
+
+```
 parabank-tests/
 ├── .github/workflows/tests.yml    # two CI jobs (api, ui), each with its own Parabank in Docker
 ├── README.md
 ├── pytest.ini                     # base_url, markers, --strict-markers
 ├── requirements.txt
+├── drivers/
+│   └── hsqldb-2.7.4.jar           # HSQLDB JDBC driver
+├── tools/
+│   └── RunSql.java                # runs one SQL query, prints rows (tab-separated)
+├── sql/
+│   └── explore.sql                # exploration queries against Parabank's database
 └── tests/
     ├── conftest.py                # fixtures (api session, test_user, accounts, overview) + auto-labeling hook
-    ├── helpers.py                 # get_balance, find_transactions
+    ├── helpers.py                 # get_balance, find_transactions, run_sql
     ├── pages/                     # page objects: locators and actions, no asserts
     │   ├── account_details_page.py
-    |   ├── bill_pay_page.py
+    │   ├── bill_pay_page.py
     │   ├── login_page.py
     │   ├── overview_page.py
     │   ├── register_page.py
-    │   ├── request_loan_page.py 
+    │   ├── request_loan_page.py
     │   ├── transfer_funds_page.py
     │   └── update_contact_info_page.py
     ├── test_sign_in.py            # login, wrong logins, logout, register
     ├── test_customer.py           # name, address, unknown ids, greeting, profile update
     ├── test_account.py            # account rules, create, UI account checks
-    ├── test_payment.py            # transfer, bill pay, deposit/withdraw, transactions by amount
-    └── test_loan.py               # request loan creates new account; loan boundaries 
+    ├── test_payment.py            # transfer, bill pay, bill pay validation, deposit/withdraw, transactions, DB checks
+    └── test_loan.py               # request loan creates new account; loan boundaries
+```
+
 ## How to run
 
 > **Note about the public site:** parabank.parasoft.com is shared and sometimes unstable. Wrong-credential logins occasionally return "An internal error has occurred", and the site may block automated browsers. For reliable results, run against the Docker image (see "Run locally with Docker").
 
 ```
 pip install -r requirements.txt
-python -m pytest                                 # everything, headless
-python -m pytest tests/api                       # API tests only
-python -m pytest tests/ui --headed --slowmo 500  # watch the browser
+python -m pytest                              # everything, headless
+python -m pytest -m api                       # API (and DB) tests only
+python -m pytest -m ui --headed --slowmo 500  # UI tests, watch the browser
 ```
 
 On Windows with Smart App Control, add `--browser-channel chrome` to use the installed, signed Chrome.
 
+The database tests also need **Java 11 or newer** on `PATH` (tested with Java 21, Eclipse Temurin), and the database port open (see below).
+
 ## Run locally with Docker (recommended)
 
-The public Parabank site sometimes blocks automated browsers, so run a private copy:
+The public Parabank site sometimes blocks automated browsers, so run a private copy. Port 9001 is Parabank's database (HSQLDB), needed by the DB tests:
 
 ```
-docker run -d --name parabank -p 8080:8080 parasoft/parabank
+docker run -d --name parabank -p 8080:8080 -p 9001:9001 parasoft/parabank
 curl -X POST http://localhost:8080/parabank/services/bank/initializeDB
 python -m pytest --base-url http://localhost:8080/parabank/
 ```
+
+If port 8080 is already taken on your machine, map another one (for example `-p 8081:8080`) and use it in both URLs.
+
+To look at the database by hand, connect a SQL client (for example DBeaver, "HSQLDB Server") to `jdbc:hsqldb:hsql://localhost:9001/parabank`, user `sa`, empty password.
