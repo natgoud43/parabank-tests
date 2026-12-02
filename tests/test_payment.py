@@ -5,7 +5,7 @@ from pages.account_details_page import AccountDetailsPage
 import pytest, uuid, operator, subprocess
 from helpers import get_balance, find_transactions, run_sql
 from jsonschema import validate
-from schemas import TRANSACTION_SCHEMA, TRANSACTIONS_SCHEMA
+from schemas import TRANSACTIONS_SCHEMA, BILL_PAY_RESULT, ACCOUNT_SCHEMA, CUSTOMER_ACCOUNT_SCHEMA
 
 def test_transfer_in_ui_moves_balances_in_api(overview, page, api, api_base_url, test_user, existing_account_id, second_account_id, amount):
     customer_id = test_user["customer_id"]
@@ -44,6 +44,7 @@ def test_bill_pay_in_ui_shows_in_api(overview, page, api, api_base_url, first_ac
     assert account_from_after == pytest.approx(balance - amount)
     mine = find_transactions(api, api_base_url, from_id, f"Bill Payment to {payee_name}")
     assert len(mine) == 1
+    validate(instance= mine, schema= TRANSACTIONS_SCHEMA)
     payment = mine[0]
     assert payment["type"] == "Debit"
     assert payment["amount"] == pytest.approx(amount)
@@ -106,6 +107,7 @@ def test_api_pay_bill_moves_the_amount_from_account_and_transaction_exists(api, 
     })
     assert response.status_code  == 200
     payment = response.json()
+    validate(instance=payment, schema=BILL_PAY_RESULT)
     assert payment["payeeName"] == name
     assert payment["amount"] == pytest.approx(amount)
     assert payment["accountId"] == account_id

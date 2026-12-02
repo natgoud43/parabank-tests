@@ -2,6 +2,8 @@ import pytest
 from playwright.sync_api import expect
 from pages.request_loan_page import RequestLoanPage
 from helpers import get_balance
+from jsonschema import validate
+from schemas import LOAN_RESPONSE_SCHEMA
 
 def test_request_loan_creates_new_acccount(api, api_base_url, first_account, test_user, overview, loan_amount, page):
     customer_id = test_user["customer_id"]
@@ -58,6 +60,7 @@ def test_actual_loan_approval_edge(fresh_user, api, api_base_url, first_account_
         "fromAccountId": account_id
     })
     assert response.status_code == 200
+    validate(instance= response.json(), schema= LOAN_RESPONSE_SCHEMA)
     response_result = response.json()["approved"]
     assert response_result == result
 
