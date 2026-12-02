@@ -8,6 +8,7 @@ def test_customer_has_a_name(api, api_base_url, test_user):
     response = api.get(f"{api_base_url}/customers/{test_user['customer_id']}")
     assert response.status_code == 200
     body = response.json()
+    validate(instance= body, schema= CUSTOMER_SCHEMA)
     assert body["firstName"]
     assert body["lastName"]
 
@@ -18,7 +19,6 @@ def test_customer_address_has_all_fields(api, api_base_url, test_user):
     body = response.json()
     for key in ["street","city","state","zipCode"]:
         assert key in body["address"]
-    validate(instance=body, schema=CUSTOMER_SCHEMA)
 
 @pytest.mark.parametrize("id, response_code", [
     pytest.param("0", 404, marks=pytest.mark.xfail(raises=AssertionError, reason="Parabank returns 400")),

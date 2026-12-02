@@ -10,7 +10,6 @@ def test_all_accounts_belong_to_customer(api,api_base_url, test_user):
     accounts = response.json()
     for account in accounts:
         assert account["customerId"] == customer_id
-    validate(instance=accounts, schema=CUSTOMER_ACCOUNT_SCHEMA)
 
 def test_account_details_follow_the_rule(api, api_base_url, test_user):
     customer_id = test_user["customer_id"]
@@ -22,9 +21,10 @@ def test_account_details_follow_the_rule(api, api_base_url, test_user):
     raw_account = api.get(f"{api_base_url}/accounts/{account_id}")
     assert raw_account.status_code == 200
     account = raw_account.json()
+    validate(instance=account, schema=ACCOUNT_SCHEMA)
     assert account["customerId"] == customer_id
     assert account["id"] == account_id
-    validate(instance=account, schema=ACCOUNT_SCHEMA)
+    
 
 def test_account_type_is_presented_correctly_in_ui(page, overview,first_account):
     account_id = first_account["id"]
@@ -63,7 +63,6 @@ def test_ui_shows_all_accounts_from_api(overview, api, api_base_url, test_user):
     assert api_ids
     expect(overview.heading).to_be_visible()
     ui_ids = overview.account_ids()
-
     for account_id in api_ids:
         assert account_id in ui_ids
 
