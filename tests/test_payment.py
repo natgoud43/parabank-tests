@@ -4,6 +4,8 @@ from pages.transfer_funds_page import TransferFundsPage
 from pages.account_details_page import AccountDetailsPage
 import pytest, uuid, operator, subprocess
 from helpers import get_balance, find_transactions, run_sql
+from jsonschema import validate
+from schemas import TRANSACTION_SCHEMA, TRANSACTIONS_SCHEMA
 
 def test_transfer_in_ui_moves_balances_in_api(overview, page, api, api_base_url, test_user, existing_account_id, second_account_id, amount):
     customer_id = test_user["customer_id"]
@@ -148,6 +150,7 @@ def test_transactions_found_by_amount(api, api_base_url, first_account, second_a
     transaction_from_response = api.get(f"{api_base_url}/accounts/{from_account}/transactions/amount/{amount}")
     assert transaction_from_response.status_code == 200
     transaction_from = transaction_from_response.json()
+    validate(instance=transaction_from, schema=TRANSACTIONS_SCHEMA)
     assert transaction_from
     for t in transaction_from:
         assert t["amount"] == pytest.approx(amount)
@@ -184,12 +187,20 @@ def test_transfer_finds_creates_one_transaction_on_each_account(first_account_fr
     )
     transactions = run_sql(this_query)
     assert len(transactions) == 2
-    assert int(transactions[0][0]) == from_id
-    assert int(transactions[1][0]) == to_id
-    assert float(transactions[0][2]) == float(transactions[1][2]) == amount
-    assert transactions[0][3] == "Funds Transfer Sent"
-    assert transactions[1][3] == "Funds Transfer Received"
+    from_row = None
+    to_row = None
+    for t in transactions:
+        if int(t[0]) == from_id:
+            from_row = t
+        if int(t[0]) == to_id:
+            to_row = t
+    assert from_row is not None
+    assert to_row is not None
+    assert  from_row[3] == "Funds Transfer Sent"
+    assert float(from_row[2]) == float(to_row[2]) == amount
+    assert to_row[3] == "Funds Transfer Received"
 
+    
 
 
 

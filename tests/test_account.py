@@ -1,5 +1,7 @@
 from playwright.sync_api import expect
 from pages.account_details_page import AccountDetailsPage
+from jsonschema import validate
+from schemas import ACCOUNT_SCHEMA, CUSTOMER_ACCOUNT_SCHEMA
 
 def test_all_accounts_belong_to_customer(api,api_base_url, test_user):
     customer_id = test_user["customer_id"]
@@ -8,6 +10,7 @@ def test_all_accounts_belong_to_customer(api,api_base_url, test_user):
     accounts = response.json()
     for account in accounts:
         assert account["customerId"] == customer_id
+    validate(instance=accounts, schema=CUSTOMER_ACCOUNT_SCHEMA)
 
 def test_account_details_follow_the_rule(api, api_base_url, test_user):
     customer_id = test_user["customer_id"]
@@ -21,7 +24,7 @@ def test_account_details_follow_the_rule(api, api_base_url, test_user):
     account = raw_account.json()
     assert account["customerId"] == customer_id
     assert account["id"] == account_id
-    assert account["type"] in ["CHECKING", "SAVINGS", "LOAN"]
+    validate(instance=account, schema=ACCOUNT_SCHEMA)
 
 def test_account_type_is_presented_correctly_in_ui(page, overview,first_account):
     account_id = first_account["id"]

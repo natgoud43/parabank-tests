@@ -65,6 +65,7 @@ Covered by `test_loan_is_approved_only_below_20_percent_of_funds` (xfail, strict
 - Lookups of non-existent customers return 400 instead of 404; the server log shows the error handler itself failing ("An unexpected error occurred during error handling") and logging an expected "not found" as an ERROR with a stack trace.
 - Stale greeting after a profile update (see Known issues).
 - Characterization: Parabank rounds funds/loan to 3 decimals, so the real approval edge is at 19.95%, not 20%.
+-Transaction dates are date-only. The database stores a date without time, and the API's JSON sends it as a timestamp in milliseconds that is always exactly midnight UTC (checked on transactions from different days). Same-day transactions can't be ordered by date in either layer, so tests break ties by id.
 
 ## Design notes
 - **Its own server in CI.** Each CI job starts a private Parabank from the official Docker image, waits until it answers, and seeds known demo data, so results never depend on the shared public site.
@@ -104,6 +105,7 @@ parabank-tests/
 └── tests/
     ├── conftest.py                # fixtures (api session, test_user, accounts, overview) + auto-labeling hook
     ├── helpers.py                 # get_balance, find_transactions, run_sql
+    ├── schemas.py                 # API schemas
     ├── pages/                     # page objects: locators and actions, no asserts
     │   ├── account_details_page.py
     │   ├── bill_pay_page.py
