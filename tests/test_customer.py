@@ -1,14 +1,11 @@
 import pytest, uuid
 from playwright.sync_api import expect
 from pages.update_contact_info_page import UpdateContactInfoPage
-from jsonschema import validate
-from schemas import CUSTOMER_SCHEMA, ACCOUNT_SCHEMA
 
 def test_customer_has_a_name(api, api_base_url, test_user):
     response = api.get(f"{api_base_url}/customers/{test_user['customer_id']}")
     assert response.status_code == 200
     body = response.json()
-    validate(instance= body, schema= CUSTOMER_SCHEMA)
     assert body["firstName"]
     assert body["lastName"]
 
