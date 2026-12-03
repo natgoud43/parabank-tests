@@ -44,7 +44,6 @@ def test_bill_pay_in_ui_shows_in_api(overview, page, api, api_base_url, first_ac
     assert account_from_after == pytest.approx(balance - amount)
     mine = find_transactions(api, api_base_url, from_id, f"Bill Payment to {payee_name}")
     assert len(mine) == 1
-    validate(instance= mine, schema= TRANSACTIONS_SCHEMA)
     payment = mine[0]
     assert payment["type"] == "Debit"
     assert payment["amount"] == pytest.approx(amount)

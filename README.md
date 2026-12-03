@@ -47,7 +47,15 @@ Pytest tests for the [Parabank](https://parabank.parasoft.com) demo bank, on thr
 | A transfer via the API writes exactly one new transaction on each account ("Funds Transfer Sent" / "Received", same amount), checked with before/after counts | ✅ | | ✅ | ✅ |
 | A bill paid via the API lowers the balance, and exactly one matching debit appears | ✅ | | | |
 | A deposit or withdrawal via the API updates the balance on the account's details page (parametrized) | ✅ | ✅ | | ✅ |
-| Filtering transactions by amount returns only that amount, including the transfer just made | ✅ | |✅ | |
+| Filtering transactions by amount returns only that amount, including the transfer just made | ✅ | |✅ |✅ |
+
+### Loans
+
+| Check | API | UI | DB | Cross-check |
+| --- | :-: | :-: | :-: | :-: |
+| A loan approved in the UI creates a new LOAN account: the API confirms its type, its balance equals the loan amount, and it belongs to the customer | ✅ | ✅ | | ✅ |
+| A loan is approved below 20% of available funds and denied above it (the "above" case fails: known issue, see below) | ✅ | | | |
+| Characterization: the real approval edge is at 19.95%, one cent below is approved and one cent above is denied; both responses match the loan contract | ✅ | | | |
 
 ### Contracts (response shapes)
 
@@ -116,7 +124,7 @@ parabank-tests/
     ├── conftest.py                # fixtures (api session, test_user, accounts, overview) + auto-labeling hook
     ├── helpers.py                 # get_balance, find_transactions, run_sql
     ├── schemas.py                 # API schemas
-    ├── pages/                     # page objects: locators and actions, no asserts
+    ├── pages/                     # page objects: locators and actions, page objects may wait for readiness; tests do all the checking"
     │   ├── account_details_page.py
     │   ├── bill_pay_page.py
     │   ├── login_page.py
