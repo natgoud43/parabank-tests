@@ -10,6 +10,7 @@ class OverviewPage:
         self.bill_pay = page.get_by_role("link", name="Bill Pay")
         self.update_contact = page.get_by_role("link", name= "Update Contact Info")
         self.request_loan = page.get_by_role("link", name= "Request Loan")
+        self.open_new_account = page.get_by_role("link", name= "Open New Account")
 
     def account_ids(self):
         expect(self.account_links.first).to_be_visible()
@@ -29,6 +30,9 @@ class OverviewPage:
 
     def go_to_request_loan(self):
         self.request_loan.click()
+
+    def go_to_open_new_account(self):
+        self.open_new_account.click()
 
     def log_out(self):
         self.page.get_by_role("link", name="Log Out").click()

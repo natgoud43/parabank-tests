@@ -5,7 +5,7 @@ from helpers import get_balance
 from jsonschema import validate
 from schemas import LOAN_RESPONSE_SCHEMA
 
-def test_request_loan_creates_new_acccount(api, api_base_url, first_account, test_user, overview, loan_amount, page):
+def test_request_loan_creates_new_account(api, api_base_url, first_account, test_user, overview, loan_amount, page):
     customer_id = test_user["customer_id"]
     account_id = first_account["id"]
     overview.go_to_request_loan()
