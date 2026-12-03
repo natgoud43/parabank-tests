@@ -49,6 +49,15 @@ Pytest tests for the [Parabank](https://parabank.parasoft.com) demo bank, on thr
 | A deposit or withdrawal via the API updates the balance on the account's details page (parametrized) | ✅ | ✅ | | ✅ |
 | Filtering transactions by amount returns only that amount, including the transfer just made | ✅ | |✅ | |
 
+### Contracts (response shapes)
+
+| Check | API | UI | DB | Cross-check |
+| --- | :-: | :-: | :-: | :-: |
+| Every main GET endpoint returns its agreed shape: customer, customer's accounts, account, account's transactions (one parametrized test, 4 endpoints, on a fresh customer with a real transfer so the transactions list isn't empty) | ✅ | | | |
+| A bill payment's response has exactly payee name, amount and account id, nothing more | ✅ | | | |
+| A loan response depends on the outcome: approved → a new account id and no message; denied → no account id (null) and a message | ✅ | | | |
+| Transactions filtered by amount have the same shape as the full transaction list | ✅ | | | |
+
 ## Known issues (marked xfail, strict)
 
 - **Stale greeting after a profile update:** after updating the name in Update Contact Info, the greeting keeps the old name until the user logs in again. The update itself is saved (the API and the form show the new values), so the greeting reads a name cached at login.
@@ -87,6 +96,7 @@ Covered by `test_loan_is_approved_only_below_20_percent_of_funds` (xfail, strict
 - **The database for what the screen can't show.** DB checks don't repeat UI or API checks; they cover exact row counts, duplicates and stored values. "Nothing else was written" becomes an exact count in a narrow window: the test's own accounts and amount, counted before and after.
 - **The database through the JVM.** Python reaches HSQLDB through a small Java helper (`tools/RunSql.java`) and the official JDBC driver, called by `run_sql()` with `subprocess`. The usual Python bridge (JayDeBeApi + JPype) loads a native DLL that Windows Smart App Control blocks; the signed Java runtime works without weakening the machine's security. A failed query raises an error with HSQLDB's own message.
 - **Same Java everywhere.** CI pins Java 21 (Temurin) with actions/setup-java, the same build used locally, so the DB tests never depend on what the CI image happens to have.
+- **Strict contracts.** Schemas in `schemas.py` list every field with its type and reject extra fields (`additionalProperties: False`), so a renamed, missing or new field fails the test instead of passing silently. List schemas are built from the single-item schema, so a rule is written once and checked everywhere it applies. The schema describes what the API may send (an empty list is valid); the test checks what it needs (`assert response.json()`). Every schema was proven to fail on purpose: one red proof per branch of the loan schema, and one that caught a brace in the wrong place.
 
 ## Project structure
 
@@ -116,6 +126,7 @@ parabank-tests/
     │   ├── transfer_funds_page.py
     │   └── update_contact_info_page.py
     ├── test_sign_in.py            # login, wrong logins, logout, register
+    ├── test_contracts.py          # one parametrized test: response shape of every main GET endpoint
     ├── test_customer.py           # name, address, unknown ids, greeting, profile update
     ├── test_account.py            # account rules, create, UI account checks
     ├── test_payment.py            # transfer, bill pay, bill pay validation, deposit/withdraw, transactions, DB checks

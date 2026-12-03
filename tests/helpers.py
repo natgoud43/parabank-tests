@@ -47,7 +47,7 @@ def register_user(base_url, api, api_base_url):
     assert registration.status_code == 200
     assert f"Welcome {username}" in registration.text
     session.close()
-
+    
     response = api.get(f"{api_base_url}/login/{username}/{password}")
     assert response.status_code == 200
     customer_id = response.json()["id"]

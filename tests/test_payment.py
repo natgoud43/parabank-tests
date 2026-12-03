@@ -5,7 +5,7 @@ from pages.account_details_page import AccountDetailsPage
 import pytest, uuid, operator, subprocess
 from helpers import get_balance, find_transactions, run_sql
 from jsonschema import validate
-from schemas import TRANSACTIONS_SCHEMA, BILL_PAY_RESULT, ACCOUNT_SCHEMA, CUSTOMER_ACCOUNT_SCHEMA
+from schemas import TRANSACTIONS_SCHEMA, BILL_PAY_RESULT
 
 def test_transfer_in_ui_moves_balances_in_api(overview, page, api, api_base_url, test_user, existing_account_id, second_account_id, amount):
     customer_id = test_user["customer_id"]
