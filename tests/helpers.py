@@ -18,7 +18,7 @@ def get_balance(api, api_base_url, account_id):
 
 def find_transactions(api, api_base_url, account_id, description):
     response = api.get(f"{api_base_url}/accounts/{account_id}/transactions")
-    assert response.status_code == 200
+    response.raise_for_status()
     transactions = response.json()
     mine = [t for t in transactions if t["description"] == description]
     return mine
@@ -44,12 +44,13 @@ def register_user(base_url, api, api_base_url):
         "repeatedPassword": "Tester12345"
 }
     registration = session.post(f"{base_url}register.htm", data=form)
-    assert registration.status_code == 200
-    assert f"Welcome {username}" in registration.text
+    registration.raise_for_status()
+    if  f"Welcome {username}" not in registration.text:
+        raise RuntimeError(f"Registration failed for {username}: no 'Welcome' on the page (status {registration.status_code})")
     session.close()
     
     response = api.get(f"{api_base_url}/login/{username}/{password}")
-    assert response.status_code == 200
+    response.raise_for_status()
     customer_id = response.json()["id"]
     return{"username": username, "password": password, "customer_id": customer_id}
 

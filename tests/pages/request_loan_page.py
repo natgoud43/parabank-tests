@@ -15,7 +15,7 @@ class RequestLoanPage:
     def request_loan(self, loan_amount, down_payment, from_account):
         expect(self.heading).to_be_visible()
         self.loan_amount.fill(str(loan_amount))
-        self.down_payment.fill(down_payment)
+        self.down_payment.fill(str(down_payment))
         self.from_account.select_option(str(from_account))
         self.apply_button.click()
 

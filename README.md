@@ -66,6 +66,15 @@ Pytest tests for the [Parabank](https://parabank.parasoft.com) demo bank, on thr
 | A loan response depends on the outcome: approved → a new account id and no message; denied → no account id (null) and a message | ✅ | | | |
 | Transactions filtered by amount have the same shape as the full transaction list | ✅ | | | |
 
+### End-to-end journey
+
+| Check | API | UI | DB | Cross-check |
+| --- | :-: | :-: | :-: | :-: |
+| A new customer's full journey keeps every balance right: register, open a second account ($100 opening deposit), transfer, pay a bill, find each transaction, and take a loan. All actions happen in the UI; after each step the balances are checked through the API, and the final Accounts Overview shows the same balances | ✅ | ✅ | ✅ | ✅ |
+| The registered customer owns exactly one account, checked in the database | | ✅ | ✅ | ✅ |
+| Find Transactions shows the transfer on both accounts (sent and received) and the bill payment, each found by its amount | | ✅ | | |
+| The loan creates a LOAN account owned by the customer with the loan amount as its balance; the down payment leaves the requesting account | ✅ | ✅ | | ✅ |
+
 ## Known issues (marked xfail, strict)
 
 - **Stale greeting after a profile update:** after updating the name in Update Contact Info, the greeting keeps the old name until the user logs in again. The update itself is saved (the API and the form show the new values), so the greeting reads a name cached at login.
@@ -105,6 +114,7 @@ Covered by `test_loan_is_approved_only_below_20_percent_of_funds` (xfail, strict
 - **The database through the JVM.** Python reaches HSQLDB through a small Java helper (`tools/RunSql.java`) and the official JDBC driver, called by `run_sql()` with `subprocess`. The usual Python bridge (JayDeBeApi + JPype) loads a native DLL that Windows Smart App Control blocks; the signed Java runtime works without weakening the machine's security. A failed query raises an error with HSQLDB's own message.
 - **Same Java everywhere.** CI pins Java 21 (Temurin) with actions/setup-java, the same build used locally, so the DB tests never depend on what the CI image happens to have.
 - **Strict contracts.** Schemas in `schemas.py` list every field with its type and reject extra fields (`additionalProperties: False`), so a renamed, missing or new field fails the test instead of passing silently. List schemas are built from the single-item schema, so a rule is written once and checked everywhere it applies. The schema describes what the API may send (an empty list is valid); the test checks what it needs (`assert response.json()`). Every schema was proven to fail on purpose: one red proof per branch of the loan schema, and one that caught a brace in the wrong place.
+- **One journey, a money story.** The E2E test writes the expected balance of every account after every step as a formula (start − deposit − transfer − bill − down payment), reads what can change (the start balance) from the API, and names what's a rule (`OPENING_DEPOSIT`, `LOAN_AMOUNT`, `DOWN_PAYMENT`) at the top of the file with its reason. Checking after every step means a failure points to the step that broke, not just "somewhere in the journey".
 
 ## Project structure
 
@@ -127,18 +137,21 @@ parabank-tests/
     ├── pages/                     # page objects: locators and actions, page objects may wait for readiness; tests do all the checking"
     │   ├── account_details_page.py
     │   ├── bill_pay_page.py
+    │   ├── find_transactions.py
     │   ├── login_page.py
+    │   ├── open_new_account_page.py
     │   ├── overview_page.py
     │   ├── register_page.py
     │   ├── request_loan_page.py
     │   ├── transfer_funds_page.py
     │   └── update_contact_info_page.py
-    ├── test_sign_in.py            # login, wrong logins, logout, register
-    ├── test_contracts.py          # one parametrized test: response shape of every main GET endpoint
-    ├── test_customer.py           # name, address, unknown ids, greeting, profile update
-    ├── test_account.py            # account rules, create, UI account checks
-    ├── test_payment.py            # transfer, bill pay, bill pay validation, deposit/withdraw, transactions, DB checks
-    └── test_loan.py               # request loan creates new account; loan boundaries
+    ├── test_sign_in.py                                 # login, wrong logins, logout, register
+    ├── test_contracts.py                               # one parametrized test: response shape of every main GET endpoint
+    ├── test_customer.py                                # name, address, unknown ids, greeting, profile update
+    ├── test_test_e2e_new_customer_banking_journey.py   # one test walks a new customer through the whole bank and checks every step in another layer
+    ├── test_account.py                                 # account rules, create, UI account checks
+    ├── test_payment.py                                 # transfer, bill pay, bill pay validation, deposit/withdraw, transactions, DB checks
+    └── test_loan.py                                    # request loan creates new account; loan boundaries
 ```
 
 ## How to run
