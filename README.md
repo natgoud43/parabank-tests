@@ -92,6 +92,7 @@ Covered by `test_loan_is_approved_only_below_20_percent_of_funds` (xfail, strict
 - Stale greeting after a profile update (see Known issues).
 - Characterization: Parabank rounds funds/loan to 3 decimals, so the real approval edge is at 19.95%, not 20%.
 -Transaction dates are date-only. The database stores a date without time, and the API's JSON sends it as a timestamp in milliseconds that is always exactly midnight UTC (checked on transactions from different days). Same-day transactions can't be ordered by date in either layer, so tests break ties by id.
+- Balances can go negative (overdraft); the UI writes them as −$7.50, with the minus before the dollar sign., that's why tests compare numbers and not formatted texts.
 
 ## Design notes
 - **Its own server in CI.** Each CI job starts a private Parabank from the official Docker image, waits until it answers, and seeds known demo data, so results never depend on the shared public site.

@@ -134,7 +134,8 @@ def test_api_money_movement_updates_balance_in_ui(api, api_base_url, first_accou
     assert get_balance(api, api_base_url, account_id) == pytest.approx(updated_balance)
     overview.open_account(account_id)
     account_details = AccountDetailsPage(page)
-    expect(account_details.account_balance).to_have_text(f"${updated_balance:.2f}")
+    ui_balance = float(account_details.account_balance.inner_text().replace("$", ""))
+    assert ui_balance == pytest.approx(updated_balance)
 
 def test_transactions_found_by_amount(api, api_base_url, first_account, second_account_id, amount):
     from_account = first_account["id"]
