@@ -13,11 +13,17 @@ class OverviewPage:
         self.request_loan = page.get_by_role("link", name= "Request Loan")
         self.open_new_account = page.get_by_role("link", name= "Open New Account")
         self.find_transactions = page.get_by_role("link", name= "Find Transactions")
+        self.total_balance = (
+                    page.locator("#accountTable tbody tr")
+                        .filter(has_text="Total")
+                        .locator("td")
+                        .nth(1))
 
     def balance_of(self, account_id):
         link = self.page.get_by_role("link", name=str(account_id), exact=True)
         row = self.page.locator("#accountTable tbody tr").filter(has=link)
         return row.locator("td").nth(1)        # 0 = Account, 1 = Balance, 2 = Available
+        
 
     def account_ids(self):
         expect(self.account_links.first).to_be_visible()

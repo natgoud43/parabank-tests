@@ -1,5 +1,7 @@
 from playwright.sync_api import expect
 from pages.account_details_page import AccountDetailsPage
+from pages.overview_page import OverviewPage
+import pytest
 
 def test_all_accounts_belong_to_customer(api,api_base_url, test_user):
     customer_id = test_user["customer_id"]
@@ -78,3 +80,29 @@ def test_new_account_exists_in_ui(api, api_base_url, page, overview, existing_ac
     page.reload()
     ui_ids = overview.account_ids()
     assert str(new_id) in ui_ids
+
+def test_overview_total_equals_api_sum(api, api_base_url, test_user, amount, existing_account_id, overview):
+    customer_id = test_user["customer_id"]
+    from_id = existing_account_id
+    response = api.post(f"{api_base_url}/createAccount", params={
+        "customerId": customer_id,
+        "newAccountType": 0,
+        "fromAccountId": from_id
+    })
+    assert response.status_code == 200
+    assert response.json()
+    new_id = response.json()["id"]
+    response = api.post(f"{api_base_url}/deposit", params={
+        "accountId": new_id,
+        "amount": amount
+    })
+    assert response.status_code == 200
+    overview.go_to_accounts_overview()
+    ui_total = float(overview.total_balance.inner_text().replace("$", ""))
+    accounts = api.get(f"{api_base_url}/customers/{customer_id}/accounts").json()
+    api_sum = sum(a["balance"] for a in accounts)
+    assert ui_total == pytest.approx(api_sum)
+    
+
+
+    
