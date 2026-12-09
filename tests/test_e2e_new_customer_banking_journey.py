@@ -7,7 +7,7 @@ from pages.overview_page import OverviewPage
 from pages.open_new_account_page import OpenNewAccountPage
 from pages.find_transactions_page import FindTransactionsPage
 import pytest, uuid
-from helpers import get_balance, run_sql
+from helpers import get_balance, run_sql, parse_balance
 
 OPENING_DEPOSIT = 100 # "A minimum of $100.00 must be deposited" (Open New Account page)
 LOAN_AMOUNT = 500 # Loan is approved only if the funds cover at least 20% of it (worst case ~216 left, ×5 > 500)
@@ -92,14 +92,11 @@ def test_e2e_new_customer_journey_balances_add_up(page, api, api_base_url, amoun
 
     overview_page.go_to_accounts_overview()
     text_first = overview_page.balance_of(first_account_id).inner_text()
-    assert float(text_first.replace("$", "")) == pytest.approx(first_after_loan)
+    assert parse_balance(text_first) == pytest.approx(first_after_loan)
     text_second = overview_page.balance_of(second_account_id).inner_text() 
-    assert float(text_second.replace("$", "")) == pytest.approx(second_after_loan)
+    assert parse_balance(text_second) == pytest.approx(second_after_loan)
     text_loan = overview_page.balance_of(new_account_id).inner_text()
-    assert float(text_loan.replace("$", "")) == pytest.approx(LOAN_AMOUNT)
-
-
-
+    assert parse_balance(text_loan) == pytest.approx(LOAN_AMOUNT)
 
 
 

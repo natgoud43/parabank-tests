@@ -1,6 +1,7 @@
 from playwright.sync_api import expect
 from pages.account_details_page import AccountDetailsPage
 from pages.overview_page import OverviewPage
+from helpers import parse_balance
 import pytest
 
 def test_all_accounts_belong_to_customer(api,api_base_url, test_user):
@@ -98,7 +99,7 @@ def test_overview_total_equals_api_sum(api, api_base_url, test_user, amount, exi
     })
     assert response.status_code == 200
     overview.go_to_accounts_overview()
-    ui_total = float(overview.total_balance.inner_text().replace("$", ""))
+    ui_total = parse_balance(overview.total_balance.inner_text())
     accounts = api.get(f"{api_base_url}/customers/{customer_id}/accounts").json()
     api_sum = sum(a["balance"] for a in accounts)
     assert ui_total == pytest.approx(api_sum)

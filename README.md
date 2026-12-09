@@ -75,6 +75,13 @@ Pytest tests for the [Parabank](https://parabank.parasoft.com) demo bank, on thr
 | Find Transactions shows the transfer on both accounts (sent and received) and the bill payment, each found by its amount | | ✅ | | |
 | The loan creates a LOAN account owned by the customer with the loan amount as its balance; the down payment leaves the requesting account | ✅ | ✅ | | ✅ |
 
+### Helpers
+
+| Check | API | UI | DB | Cross-check |
+| --- | :-: | :-: | :-: | :-: |
+| `parse_balance` turns balances as the UI shows them into numbers: `$515.50`, `-$7.50` (negative), `$1,234.00` (thousands) (parametrized) | | | | |
+| `parse_balance` rejects text that isn't a balance (`ValueError`) | | | | |
+
 ## Known issues (marked xfail, strict)
 
 - **Stale greeting after a profile update:** after updating the name in Update Contact Info, the greeting keeps the old name until the user logs in again. The update itself is saved (the API and the form show the new values), so the greeting reads a name cached at login.
@@ -116,6 +123,8 @@ Covered by `test_loan_is_approved_only_below_20_percent_of_funds` (xfail, strict
 - **Same Java everywhere.** CI pins Java 21 (Temurin) with actions/setup-java, the same build used locally, so the DB tests never depend on what the CI image happens to have.
 - **Strict contracts.** Schemas in `schemas.py` list every field with its type and reject extra fields (`additionalProperties: False`), so a renamed, missing or new field fails the test instead of passing silently. List schemas are built from the single-item schema, so a rule is written once and checked everywhere it applies. The schema describes what the API may send (an empty list is valid); the test checks what it needs (`assert response.json()`). Every schema was proven to fail on purpose: one red proof per branch of the loan schema, and one that caught a brace in the wrong place.
 - **One journey, a money story.** The E2E test writes the expected balance of every account after every step as a formula (start − deposit − transfer − bill − down payment), reads what can change (the start balance) from the API, and names what's a rule (`OPENING_DEPOSIT`, `LOAN_AMOUNT`, `DOWN_PAYMENT`) at the top of the file with its reason. Checking after every step means a failure points to the step that broke, not just "somewhere in the journey".
+- **Balances parsed in one place.** Every test that reads a balance from the UI uses `parse_balance` from `helpers.py`, which handles the minus sign, the dollar sign and thousands separators. The helper has its own tests, so if it ever breaks, `test_helpers.py` points at the cause instead of three money tests failing at once.
+- **Pinned dependencies.** `requirements.txt` pins the packages the suite uses directly (pytest, requests, pytest-playwright, playwright, pytest-html, jsonschema), so every install, local or CI, runs the same versions.
 
 ## Project structure
 
@@ -150,6 +159,7 @@ parabank-tests/
     ├── test_contracts.py                               # one parametrized test: response shape of every main GET endpoint
     ├── test_customer.py                                # name, address, unknown ids, greeting, profile update
     ├── test_test_e2e_new_customer_banking_journey.py   # one test walks a new customer through the whole bank and checks every step in another layer
+    ├── test_helpers.py                                 # unit tests for helpers (no server needed)
     ├── test_account.py                                 # account rules, create, UI account checks
     ├── test_payment.py                                 # transfer, bill pay, bill pay validation, deposit/withdraw, transactions, DB checks
     └── test_loan.py                                    # request loan creates new account; loan boundaries
@@ -160,7 +170,10 @@ parabank-tests/
 > **Note about the public site:** parabank.parasoft.com is shared and sometimes unstable. Wrong-credential logins occasionally return "An internal error has occurred", and the site may block automated browsers. For reliable results, run against the Docker image (see "Run locally with Docker").
 
 ```
-pip install -r requirements.txt
+python -m venv .venv
+.venv\Scripts\activate
+python -m pip install -r requirements.txt
+
 python -m pytest                              # everything, headless
 python -m pytest -m api                       # API (and DB) tests only
 python -m pytest -m ui --headed --slowmo 500  # UI tests, watch the browser
