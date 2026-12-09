@@ -54,3 +54,7 @@ def register_user(base_url, api, api_base_url):
     customer_id = response.json()["id"]
     return{"username": username, "password": password, "customer_id": customer_id}
 
+def parse_balance(text):
+    balance = float(text.replace("$", "").replace(",", ""))
+    return balance 
+

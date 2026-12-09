@@ -3,7 +3,7 @@ from pages.bill_pay_page import BillPayPage
 from pages.transfer_funds_page import TransferFundsPage
 from pages.account_details_page import AccountDetailsPage
 import pytest, uuid, operator, subprocess
-from helpers import get_balance, find_transactions, run_sql
+from helpers import get_balance, find_transactions, run_sql, parse_balance
 from jsonschema import validate
 from schemas import TRANSACTIONS_SCHEMA, BILL_PAY_RESULT
 
@@ -134,7 +134,7 @@ def test_api_money_movement_updates_balance_in_ui(api, api_base_url, first_accou
     assert get_balance(api, api_base_url, account_id) == pytest.approx(updated_balance)
     overview.open_account(account_id)
     account_details = AccountDetailsPage(page)
-    ui_balance = float(account_details.account_balance.inner_text().replace("$", ""))
+    ui_balance = parse_balance(account_details.account_balance.inner_text())
     assert ui_balance == pytest.approx(updated_balance)
 
 def test_transactions_found_by_amount(api, api_base_url, first_account, second_account_id, amount):
