@@ -2,6 +2,7 @@ from playwright.sync_api import expect
 import pytest, requests, uuid, random
 from pages.login_page import LoginPage
 from pages.overview_page import OverviewPage
+from pages.sidebar import Sidebar
 from helpers import register_user
 
 BASE = "https://parabank.parasoft.com/parabank/services/bank"
@@ -96,5 +97,7 @@ def amount():
 def loan_amount():
     return random.randint(100, 999)
    
-
+@pytest.fixture
+def sidebar(page):
+    return Sidebar(page)
 

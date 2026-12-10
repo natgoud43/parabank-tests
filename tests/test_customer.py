@@ -38,11 +38,11 @@ def test_greeting_message_uses_correct_customer_name(api, api_base_url, overview
     expect(overview.greeting).to_contain_text("Welcome")
     expect(overview.greeting).to_contain_text(f" {customer_first_name} {customer_last_name}")
 
-def test_updated_profile_is_saved(page, overview, test_user, api, api_base_url):
+def test_updated_profile_is_saved(page, overview, sidebar, test_user, api, api_base_url):
     update_name = f"name_{uuid.uuid4().hex[:4]}"
     update_last_name = f"surname_{uuid.uuid4().hex[:5]}"
     customer_id = test_user["customer_id"]
-    overview.go_to_update_contact()
+    sidebar.go_to_update_contact()
     update_page = UpdateContactInfoPage(page)
     expect(update_page.heading).to_be_visible()
     update_page.update_contact(update_name, update_last_name)
@@ -58,10 +58,10 @@ def test_updated_profile_is_saved(page, overview, test_user, api, api_base_url):
     raises=AssertionError,
     reason="Greeting keeps the login-time name until the user logs in again (found Nov 29)",
 )
-def test_updated_contact_name_returns_in_greeting(page, overview):
+def test_updated_contact_name_returns_in_greeting(page, overview, sidebar):
     update_name = f"name_{uuid.uuid4().hex[:4]}"
     update_last_name = f"surname_{uuid.uuid4().hex[:5]}"
-    overview.go_to_update_contact()
+    sidebar.go_to_update_contact()
     update_page = UpdateContactInfoPage(page)
     expect(update_page.heading).to_be_visible()
     update_page.update_contact(update_name, update_last_name)

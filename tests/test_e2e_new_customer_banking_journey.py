@@ -13,7 +13,7 @@ OPENING_DEPOSIT = 100 # "A minimum of $100.00 must be deposited" (Open New Accou
 LOAN_AMOUNT = 500 # Loan is approved only if the funds cover at least 20% of it (worst case ~216 left, ×5 > 500)
 DOWN_PAYMENT = 50 # Downpayment is withdrawn from the account that requested the loan
 
-def test_e2e_new_customer_journey_balances_add_up(page, api, api_base_url, amount):
+def test_e2e_new_customer_journey_balances_add_up(page, api, api_base_url, sidebar, amount):
     username = f"e2e_{uuid.uuid4().hex[:6]}"
     password = "Test123456"
     register_page = RegisterPage(page)
@@ -32,7 +32,7 @@ def test_e2e_new_customer_journey_balances_add_up(page, api, api_base_url, amoun
     customer_id = int(row[0][1])
     assert account_id == first_account_id
     start = get_balance(api, api_base_url, account_id)
-    overview_page.go_to_open_new_account()
+    sidebar.go_to_open_new_account()
     open_page = OpenNewAccountPage(page)
     open_page.open_new_account(account_id)
     expect(open_page.success_heading).to_be_visible()
@@ -43,13 +43,13 @@ def test_e2e_new_customer_journey_balances_add_up(page, api, api_base_url, amoun
     assert new_account["type"] == "CHECKING"
     assert new_account["customerId"] == customer_id
 
-    overview_page.go_to_transfer_funds()
+    sidebar.go_to_transfer_funds()
     transfer_page = TransferFundsPage(page)
     transfer_page.transfer(amount, first_account_id, second_account_id)
     expect(transfer_page.heading_complete).to_be_visible()
     assert get_balance(api, api_base_url, first_account_id) == pytest.approx(start - OPENING_DEPOSIT - amount)
     assert get_balance(api, api_base_url, second_account_id) == pytest.approx(OPENING_DEPOSIT + amount)
-    overview_page.go_to_bill_pay()
+    sidebar.go_to_bill_pay()
     bill_page = BillPayPage(page)
     bill_amount = amount + 1
     bill_page.pay_bill("General Bank", bill_amount, first_account_id)
@@ -59,22 +59,22 @@ def test_e2e_new_customer_journey_balances_add_up(page, api, api_base_url, amoun
     assert first_balance_before_loan == pytest.approx(start - OPENING_DEPOSIT - amount - bill_amount)
     assert second_balance_before_loan == pytest.approx(OPENING_DEPOSIT + amount)
 
-    overview_page.go_to_find_transactions()
+    sidebar.go_to_find_transactions()
     find_page = FindTransactionsPage(page)
     expect(find_page.heading).to_be_visible()
     find_page.find_by_amount(first_account_id, amount)
     expect(find_page.transfer_sent).to_be_visible()
-    overview_page.go_to_find_transactions()
+    sidebar.go_to_find_transactions()
     find_page = FindTransactionsPage(page)
     expect(find_page.heading).to_be_visible()
     find_page.find_by_amount(second_account_id, amount)
     expect(find_page.transfer_received).to_be_visible()
-    overview_page.go_to_find_transactions()
+    sidebar.go_to_find_transactions()
     find_page = FindTransactionsPage(page)
     find_page.find_by_amount(first_account_id, bill_amount)
     expect(find_page.bill_pay).to_be_visible()
 
-    overview_page.go_to_request_loan()
+    sidebar.go_to_request_loan()
     loan_page = RequestLoanPage(page)
     loan_page.request_loan(LOAN_AMOUNT, DOWN_PAYMENT, first_account_id)
     expect(loan_page.success_heading).to_be_visible()
@@ -90,7 +90,7 @@ def test_e2e_new_customer_journey_balances_add_up(page, api, api_base_url, amoun
     assert loan_account["balance"] == pytest.approx(LOAN_AMOUNT)
     assert loan_account["customerId"] == customer_id
 
-    overview_page.go_to_accounts_overview()
+    sidebar.go_to_accounts_overview()
     text_first = overview_page.balance_of(first_account_id).inner_text()
     assert parse_balance(text_first) == pytest.approx(first_after_loan)
     text_second = overview_page.balance_of(second_account_id).inner_text() 
