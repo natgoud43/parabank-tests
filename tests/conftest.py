@@ -7,6 +7,13 @@ from helpers import register_user
 
 BASE = "https://parabank.parasoft.com/parabank/services/bank"
 
+def pytest_collection_modifyitems(items):
+    for item in items:
+        if "page" in item.fixturenames:         
+            item.add_marker(pytest.mark.ui)
+        else:
+            item.add_marker(pytest.mark.api)
+
 @pytest.fixture(scope="session")
 def api():
     session = requests.Session()
@@ -81,13 +88,6 @@ def first_account_fresh(api, api_base_url, fresh_user):
     accounts = response.json()
     assert accounts
     return accounts[0]
-
-def pytest_collection_modifyitems(items):
-    for item in items:                          # every test pytest collected
-        if "page" in item.fixturenames:         # does it need a browser (directly OR through a fixture)?
-            item.add_marker(pytest.mark.ui)
-        else:
-            item.add_marker(pytest.mark.api)
 
 @pytest.fixture
 def amount():

@@ -103,30 +103,32 @@ Covered by `test_loan_is_approved_only_below_20_percent_of_funds` (xfail, strict
 - Update Contact Info fills its form with the customer's data a moment after the page appears; the page object waits for that prefill before typing, otherwise the prefill overwrites the new values.
 
 ## Design notes
-- **Its own server in CI.** Each CI job starts a private Parabank from the official Docker image, waits until it answers, and seeds known demo data, so results never depend on the shared public site.
-- **One address setting.** All tests read the server address from base_url (the public site by default, localhost in CI).
-- **Both layers read at the same moment.** Cross-checks call the API inside the test, right before checking the UI, so data changes on the shared server don't cause false failures.
-- **Test data comes from the API.** No hard-coded account ids: tests ask the API for a real account first, because accounts on the demo server come and go.
-- **Exact for values, contains for containers.** Single values (an account id or type) are checked exactly; page sections are checked with "contains".
-- **Same tests, any browser.** Browser settings come from the command line, not the code. CI runs headless with the Chrome preinstalled on Ubuntu, so a full run takes about 30 seconds.
-- **Page objects.** Each page has a class in `pages/` that holds its locators and actions (`LoginPage`, `OverviewPage`, `AccountDetailsPage`). Tests press their buttons and do all the asserting, so a change on the website is fixed in one place.
-- **Act in one layer, verify in the other.** UI actions are confirmed through the API, and API actions through the database, so no layer grades itself.
-- **Tests start where they need to.** An overview fixture logs in through LoginPage, so only the login tests log in by hand.
-- **Its own test user.** Each run registers a fresh customer once (session fixture), and tests that need money create their own accounts through the API, so every test passes alone and in any order.
-- **Unique markers to find your own data.** Each bill payment uses a unique payee name, so the test can find exactly its own transaction among all of the account's transactions.
-- **Labels by what a test needs, applied automatically.** A conftest hook marks every test that needs a browser (directly or through a fixture) as `ui`, and every other test as `api`. CI runs the two labels as separate jobs. Markers are registered with `--strict-markers`, so a typo can't create a new label, and no test can end up unlabeled and silently skipped by both jobs.
-- **Grouped by feature.** Tests live in one file per feature (sign-in, customer, account, payment), so a reader finds a feature's API, UI and cross-checks in one place.
-- **Random amounts.** A fixture picks a random whole amount for each money test, so values vary between runs; failure messages always show the amount used.
-- **Actions as data.** Deposit and withdrawal share one parametrized test; each row carries the endpoint, the message words, and the operation itself (`operator.add` / `operator.sub`).
-- **Validation rules as data.** The Bill Pay validation test fills a valid form, then breaks one field per row; `BillPayPage.error(name)` builds the error locator from the id pattern `validationModel-<name>`. Error messages are always in the page (hidden), so the test checks visibility, not text.
-- **The database for what the screen can't show.** DB checks don't repeat UI or API checks; they cover exact row counts, duplicates and stored values. "Nothing else was written" becomes an exact count in a narrow window: the test's own accounts and amount, counted before and after.
-- **The database through the JVM.** Python reaches HSQLDB through a small Java helper (`tools/RunSql.java`) and the official JDBC driver, called by `run_sql()` with `subprocess`. The usual Python bridge (JayDeBeApi + JPype) loads a native DLL that Windows Smart App Control blocks; the signed Java runtime works without weakening the machine's security. A failed query raises an error with HSQLDB's own message.
-- **Same Java everywhere.** CI pins Java 21 (Temurin) with actions/setup-java, the same build used locally, so the DB tests never depend on what the CI image happens to have.
-- **Strict contracts.** Schemas in `schemas.py` list every field with its type and reject extra fields (`additionalProperties: False`), so a renamed, missing or new field fails the test instead of passing silently. List schemas are built from the single-item schema, so a rule is written once and checked everywhere it applies. The schema describes what the API may send (an empty list is valid); the test checks what it needs (`assert response.json()`). Every schema was proven to fail on purpose: one red proof per branch of the loan schema, and one that caught a brace in the wrong place.
-- **One journey, a money story.** The E2E test writes the expected balance of every account after every step as a formula (start − deposit − transfer − bill − down payment), reads what can change (the start balance) from the API, and names what's a rule (`OPENING_DEPOSIT`, `LOAN_AMOUNT`, `DOWN_PAYMENT`) at the top of the file with its reason. Checking after every step means a failure points to the step that broke, not just "somewhere in the journey".
-- **Balances parsed in one place.** Every test that reads a balance from the UI uses `parse_balance` from `helpers.py`, which handles the minus sign, the dollar sign and thousands separators. The helper has its own tests, so if it ever breaks, `test_helpers.py` points at the cause instead of three money tests failing at once.
-- **Pinned dependencies.** `requirements.txt` pins the packages the suite uses directly (pytest, requests, pytest-playwright, playwright, pytest-html, jsonschema), so every install, local or CI, runs the same versions.
-- **A sidebar for the menu.** The left menu is on every page after login, so its links live in their own Sidebar class, and tests get it from a sidebar fixture that asks only for page. Tests that need a login also ask for overview.
+
+### Environment
+- **Its own server in CI.** Each CI job starts a private Parabank in Docker, waits until it answers and seeds known demo data, so results never depend on the shared public site.
+- **One address setting.** All tests read the server address from `base_url`: the public site by default, localhost in CI.
+- **Same versions everywhere.** `requirements.txt` pins the packages the suite uses directly, and CI pins Java 21 (Temurin), the same build used locally.
+- **Same tests, any browser.** Browser settings come from the command line, not the code; CI runs headless on Ubuntu's preinstalled Chrome.
+
+### Test data
+- **Shared user, relative checks.** Most tests share one session user (`test_user`) to avoid registering a customer per test, and its accounts carry changes between tests. So money tests read the balance first and compare the change, never an absolute value. Tests that need a known starting state (the E2E journey, the loan boundaries) register their own fresh user.
+- **No hard-coded ids.** Tests ask the API for real accounts first, because accounts come and go.
+- **Unique markers.** Each bill payment uses a unique payee name, so a test finds exactly its own transaction.
+- **Random amounts.** Money tests use a random whole amount per run; failure messages show the amount used.
+
+### Structure
+- **Grouped by feature.** One test file per feature (sign-in, customer, account, payment, loan, contracts, E2E), with its API, UI and cross-checks together.
+- **Labels by what a test needs.** A conftest hook marks every test that needs a browser as `ui`, and every other one as `api`; CI runs them as separate jobs. `--strict-markers` stops typos from creating new labels.
+- **Page objects.** Each page has a class in `pages/` with its locators and actions. Page objects may wait for readiness; tests do all the checking. The left menu, present on every page after login, has its own `Sidebar` class. An `overview` fixture logs in, so only the login tests log in by hand.
+- **Helpers with their own tests.** Shared logic lives in `helpers.py`; for example, every UI balance goes through `parse_balance` (minus sign, dollar sign, thousands), which `test_helpers.py` tests directly.
+
+### How the tests check
+- **Act in one layer, verify in another.** UI actions are confirmed through the API, API actions through the database, so no layer grades itself. Cross-checks read both layers at the same moment.
+- **Exact for values, contains for containers.** Single values are checked exactly; page sections with "contains".
+- **Cases as data.** Parametrized tests carry the varying part in each row: deposit vs withdrawal (endpoint, message, `operator.add`/`sub`), Bill Pay validation (one broken field per row).
+- **The database for what the screen can't show.** DB checks cover exact row counts and stored values, counted before and after. Python reaches HSQLDB through a small Java helper (`tools/RunSql.java`), because the usual Python bridge loads a DLL that Windows Smart App Control blocks.
+- **Strict contracts.** Schemas list every field with its type and reject extra fields; list schemas reuse the single-item schema. The schema says what the API may send; the test says what it needs. Every schema was proven to fail on purpose.
+- **One journey, a money story.** The E2E test writes each account's expected balance after every step as a formula, reads the start balance from the API, names the rules at the top of the file, and checks after every step, so a failure points at the step that broke.
 
 ## Project structure
 
