@@ -11,8 +11,8 @@ def test_login_with_valid_user_shows_accounts_overview(page):
     overview = OverviewPage(page)
     expect(overview.heading).to_be_visible()
 
-def test_logout_returns_to_login_page(overview, page):
-    overview.log_out()
+def test_logout_returns_to_login_page(overview, sidebar, page):
+    sidebar.log_out()
     expect(page.locator("#leftPanel")).to_contain_text("Customer Login")
 
 @pytest.mark.parametrize("user, password, error", [

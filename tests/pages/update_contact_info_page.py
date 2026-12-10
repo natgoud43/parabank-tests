@@ -17,6 +17,7 @@ class UpdateContactInfoPage:
 
     def update_contact(self, first_name, last_name):
         expect(self.heading).to_be_visible()
+        expect(self.first_name).not_to_have_value("")
         self.first_name.fill(first_name)
         self.last_name.fill(last_name)
         self.update_button.click()

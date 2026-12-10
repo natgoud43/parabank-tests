@@ -100,6 +100,7 @@ Covered by `test_loan_is_approved_only_below_20_percent_of_funds` (xfail, strict
 - Characterization: Parabank rounds funds/loan to 3 decimals, so the real approval edge is at 19.95%, not 20%.
 -Transaction dates are date-only. The database stores a date without time, and the API's JSON sends it as a timestamp in milliseconds that is always exactly midnight UTC (checked on transactions from different days). Same-day transactions can't be ordered by date in either layer, so tests break ties by id.
 - Balances can go negative (overdraft); the UI writes them as −$7.50, with the minus before the dollar sign., that's why tests compare numbers and not formatted texts.
+- Update Contact Info fills its form with the customer's data a moment after the page appears; the page object waits for that prefill before typing, otherwise the prefill overwrites the new values.
 
 ## Design notes
 - **Its own server in CI.** Each CI job starts a private Parabank from the official Docker image, waits until it answers, and seeds known demo data, so results never depend on the shared public site.
@@ -125,6 +126,7 @@ Covered by `test_loan_is_approved_only_below_20_percent_of_funds` (xfail, strict
 - **One journey, a money story.** The E2E test writes the expected balance of every account after every step as a formula (start − deposit − transfer − bill − down payment), reads what can change (the start balance) from the API, and names what's a rule (`OPENING_DEPOSIT`, `LOAN_AMOUNT`, `DOWN_PAYMENT`) at the top of the file with its reason. Checking after every step means a failure points to the step that broke, not just "somewhere in the journey".
 - **Balances parsed in one place.** Every test that reads a balance from the UI uses `parse_balance` from `helpers.py`, which handles the minus sign, the dollar sign and thousands separators. The helper has its own tests, so if it ever breaks, `test_helpers.py` points at the cause instead of three money tests failing at once.
 - **Pinned dependencies.** `requirements.txt` pins the packages the suite uses directly (pytest, requests, pytest-playwright, playwright, pytest-html, jsonschema), so every install, local or CI, runs the same versions.
+- **A sidebar for the menu.** The left menu is on every page after login, so its links live in their own Sidebar class, and tests get it from a sidebar fixture that asks only for page. Tests that need a login also ask for overview.
 
 ## Project structure
 

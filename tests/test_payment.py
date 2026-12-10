@@ -7,7 +7,7 @@ from helpers import get_balance, find_transactions, run_sql, parse_balance
 from jsonschema import validate
 from schemas import TRANSACTIONS_SCHEMA, BILL_PAY_RESULT
 
-def test_transfer_in_ui_moves_balances_in_api(overview, page, api, api_base_url, test_user, existing_account_id, second_account_id, amount):
+def test_transfer_in_ui_moves_balances_in_api(overview, sidebar, page, api, api_base_url, test_user, existing_account_id, second_account_id, amount):
     customer_id = test_user["customer_id"]
     response = api.get(f"{api_base_url}/customers/{customer_id}/accounts/")
     assert response.status_code == 200
@@ -17,7 +17,7 @@ def test_transfer_in_ui_moves_balances_in_api(overview, page, api, api_base_url,
     account_from_balance = get_balance(api, api_base_url, account_from)
     account_to = second_account_id
     account_to_balance = get_balance(api, api_base_url, account_to)
-    overview.go_to_transfer_funds()
+    sidebar.go_to_transfer_funds()
     transfer_page = TransferFundsPage(page)
     transfer_page.transfer(amount, account_from, account_to)
     expect(transfer_page.heading_complete).to_be_visible()
@@ -29,11 +29,11 @@ def test_transfer_in_ui_moves_balances_in_api(overview, page, api, api_base_url,
     assert account_from_after == pytest.approx(account_from_balance - amount)
     assert account_to_after == pytest.approx(account_to_balance + amount)
 
-def test_bill_pay_in_ui_shows_in_api(overview, page, api, api_base_url, first_account, amount):
+def test_bill_pay_in_ui_shows_in_api(overview, sidebar, page, api, api_base_url, first_account, amount):
     from_id = first_account["id"]
     balance = first_account["balance"]
     payee_name = f"name_{uuid.uuid4().hex[:5]}"
-    overview.go_to_bill_pay()
+    sidebar.go_to_bill_pay()
     bill_pay_page = BillPayPage(page)
     bill_pay_page.pay_bill(payee_name, amount, from_id)
     expect(bill_pay_page.success_heading).to_be_visible()
@@ -63,11 +63,11 @@ def test_bill_pay_in_ui_shows_in_api(overview, page, api, api_base_url, first_ac
     pytest.param("amount", "", "amount-empty" ,id="amount-empty"),
     pytest.param("amount", "gdff", "amount-invalid" ,id="amount-invalid")
 ])
-def test_bill_pay_negative_cases(page, first_account,overview, field, value, error_name):
+def test_bill_pay_negative_cases(page, first_account,overview, sidebar, field, value, error_name):
     from_id = first_account["id"]
     payee_name = f"name_{uuid.uuid4().hex[:5]}"
     amount = 50
-    overview.go_to_bill_pay()
+    sidebar.go_to_bill_pay()
     bill_page = BillPayPage(page)
     bill_page.pay_bill_fill_form(payee_name, amount)
     getattr(bill_page, field).fill(str(value))
